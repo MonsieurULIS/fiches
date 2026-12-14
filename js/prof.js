@@ -174,13 +174,38 @@ const cacheSons = new Map();
 async function vueDepot(zone) {
   if (!dep) nouveauDepot();
   if (dep.source && dep.pages.length && dep.etape === "relecture") return vueRelecture(zone);
-  const eleves = (await api.eleves()).filter((e) => e.actif);
+  const [tousEleves, toutesFiches, profs] = await Promise.all([api.eleves(), api.fiches(), api.profs().catch(() => [])]);
+  const eleves = tousEleves.filter((e) => e.actif);
+  const nomProf = Object.fromEntries(profs.map((p) => [p.user_id, p.nom]));
   const grille = h("div", { class: "grille-heros" });
+  const deja = h("div", { class: "deja" });
+  const auj = aujourdHui();
+  function majDeja() {
+    vider(deja);
+    for (const e of eleves.filter((x) => dep.eleves.has(x.id))) {
+      const siennes = toutesFiches.filter((f) => f.eleve_id === e.id);
+      const avenir = siennes.filter((f) => f.rubrique !== "garder" && f.jour >= auj)
+        .sort((a, b) => a.jour.localeCompare(b.jour) || cleLettre(a.lettre) - cleLettre(b.lettre));
+      const biblio = siennes.filter((f) => f.rubrique === "garder").sort((a, b) => cleLettre(a.lettre) - cleLettre(b.lettre));
+      const passees = siennes.filter((f) => f.rubrique !== "garder" && f.jour < auj).length;
+      const ligne = (f, quand) => h("li", { class: f.visible ? "" : "retiree" },
+        h("span", { class: "quand" }, quand), h("span", { class: "lettre" }, "Page " + f.lettre),
+        h("span", {}, f.titre || "Sans titre"),
+        h("span", { class: "aide" }, (nomProf[f.auteur] ? nomProf[f.auteur] : "") + (f.visible ? "" : " · retirée")));
+      deja.append(h("section", { class: "carte deja-eleve" },
+        h("div", { class: "tete-eleve" }, avatar(e, "avatar petit"), h("h3", {}, "Déjà prévu pour " + e.prenom)),
+        h("h4", {}, "☀️ Travail du jour (aujourd'hui et à venir)"),
+        avenir.length ? h("ul", {}, avenir.map((f) => ligne(f, f.jour === auj ? "Aujourd'hui" : jourLong(f.jour)))) : h("p", { class: "aide" }, "Rien de prévu."),
+        h("h4", {}, "📚 Ma bibliothèque"),
+        biblio.length ? h("ul", {}, biblio.map((f) => ligne(f, ""))) : h("p", { class: "aide" }, "Rien pour le moment."),
+        passees ? h("p", { class: "aide" }, `+ ${passees} fiche(s) des jours passés (voir « Les fiches »).`) : null));
+    }
+  }
   const majBouton = () => { $("#lire").disabled = !(dep.eleves.size && dep.fichier); };
   for (const e of eleves) {
     const b = h("button", { class: "tuile" + (dep.eleves.has(e.id) ? " choisi" : ""), "aria-pressed": dep.eleves.has(e.id) ? "true" : "false", onclick: () => {
       if (dep.eleves.has(e.id)) dep.eleves.delete(e.id); else dep.eleves.add(e.id);
-      b.classList.toggle("choisi"); b.setAttribute("aria-pressed", dep.eleves.has(e.id)); majBouton();
+      b.classList.toggle("choisi"); b.setAttribute("aria-pressed", dep.eleves.has(e.id)); majBouton(); majDeja();
     } }, avatar(e), h("span", { class: "nom" }, e.prenom));
     grille.append(b);
   }
@@ -201,7 +226,7 @@ async function vueDepot(zone) {
   const titre = h("input", { type: "text", maxlength: 80, value: dep.titre, placeholder: "ex. Lecture : le bonhomme de neige", oninput: (ev) => { dep.titre = ev.target.value; } });
 
   zone.append(
-    h("section", { class: "carte" }, h("h2", {}, "1. Pour quel élève ?"), h("p", { class: "aide" }, "Tu peux en choisir plusieurs : chacun recevra la même fiche."), grille),
+    h("section", { class: "carte" }, h("h2", {}, "1. Pour quel élève ?"), h("p", { class: "aide" }, "Tu peux en choisir plusieurs : chacun recevra la même fiche. En dessous, tu vois ce qui est déjà prévu pour lui."), grille, deja),
     h("section", { class: "carte" }, h("h2", {}, "2. La fiche"), depot),
     h("section", { class: "carte" }, h("h2", {}, "3. Où la ranger sur la tablette ?"), choixRubrique()),
     h("section", { class: "carte" }, h("h2", {}, "4. Un titre pour s'y retrouver"), titre,
@@ -209,6 +234,7 @@ async function vueDepot(zone) {
     h("div", { class: "actions" }, h("button", { id: "lire", class: "principal gros", disabled: true, onclick: lancerLecture }, "Lire la fiche →"))
   );
   majBouton();
+  majDeja();
 }
 
 function choixRubrique() {
