@@ -583,11 +583,16 @@ async function vueFin(faites) {
       dep.rubrique === "garder" ? ", dans « 📚 Ma bibliothèque » :" : `, dans « ☀️ Aujourd'hui » pour ${dep.jour === aujourdHui() ? "aujourd'hui" : "le " + jourLong(dep.jour)} :`),
     h("ul", {}, faites.map((f) => h("li", {}, h("strong", {}, "Page " + f.lettre), ` · ${f.nb} morceau${f.nb > 1 ? "x" : ""} à écouter `,
       h("a", { class: "bouton", href: URL.createObjectURL(f.pdf), download: nomFichier(f.lettre) }, "📄 Télécharger le PDF à imprimer")))),
-    h("p", { class: "aide" }, "Imprime ce PDF : l'élève y retrouve la lettre et les pastilles jaunes de la tablette."),
+    h("p", { class: "aide" }, "Le PDF codé (lettre de page et pastilles jaunes) vient de se télécharger : il n'y a plus qu'à l'imprimer. Il reste aussi dans « Les fiches », bouton 📄 PDF."),
     h("div", { class: "actions" },
       h("button", { class: "principal", onclick: () => { nouveauDepot(); vuePrincipale(); } }, "Déposer une autre fiche"),
       eleves.length === 1 ? h("a", { class: "bouton", href: "index.html?e=" + eleves[0].id, target: "_blank" }, "Voir sa tablette") : null)
   ));
+  // le PDF codé (lettre + numéros) se télécharge tout seul : il n'y a plus qu'à l'imprimer
+  faites.forEach((f, i) => setTimeout(() => {
+    const l = h("a", { href: URL.createObjectURL(f.pdf), download: nomFichier(f.lettre), hidden: true });
+    document.body.append(l); l.click(); l.remove();
+  }, 400 + i * 700));
   nouveauDepot();
 }
 
