@@ -1,0 +1,25 @@
+# Petit « réveil » : Supabase (gratuit) se met en pause après une semaine sans activité,
+# par exemple pendant les vacances. Deux fois par semaine, GitHub fait une petite lecture pour l'éviter.
+name: Réveil de la base
+on:
+  schedule:
+    - cron: "17 6 * * 1,4"   # lundi et jeudi vers 7 h (heure de Paris)
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire une ligne dans la base
+        run: |
+          node -e '
+            global.window = {};
+            eval(require("fs").readFileSync("config.js", "utf8"));
+            const c = window.CONFIG || {};
+            if (!c.supabaseUrl || !c.supabaseCle) { console.log("config.js vide : rien à réveiller."); process.exit(0); }
+            fetch(c.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/eleves?select=id&limit=1", { headers: { apikey: c.supabaseCle, Authorization: "Bearer " + c.supabaseCle } })
+              .then(r => { console.log("Réponse de Supabase :", r.status); if (!r.ok) process.exit(1); })
+              .catch(e => { console.error(e); process.exit(1); });
+          '

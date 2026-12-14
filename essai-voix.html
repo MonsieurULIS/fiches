@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Essayer les voix · Mes fiches qui parlent</title>
+<link rel="stylesheet" href="css/prof.css">
+<style>
+  .voix { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
+  .voix .carte { margin: 0; display: grid; gap: .5rem; }
+  .voix .temps { color: var(--doux); font-size: .88rem; min-height: 1.2em; }
+  textarea { min-height: 7rem; }
+</style>
+<script src="config.js"></script>
+<script type="module" src="js/essai.js"></script>
+</head>
+<body>
+<header class="haut">
+  <h1><span class="pastille">1</span> Essayer les voix</h1>
+  <a class="bouton" href="prof.html">← Espace enseignants</a>
+</header>
+<main>
+  <section class="carte">
+    <h2>Le texte à faire lire</h2>
+    <textarea id="texte">Le bonhomme de neige. Ce matin, il a neigé. Nina et son frère Sami sortent dans le jardin. Ils font une grosse boule pour le ventre et une petite boule pour la tête. Vrai ou faux ? L'écharpe de Nina est bleue. Problème : j'ai besoin de 235 timbres. Combien de plaques de 100 timbres ?</textarea>
+    <label>Vitesse <select id="vitesse"></select></label>
+    <p class="aide">La première fois, chaque voix se télécharge (environ 60 Mo) : ensuite elle reste dans le navigateur. Tout se passe sur cet ordinateur, aucun texte n'est envoyé ailleurs.</p>
+  </section>
+  <div class="voix" id="voix"></div>
+  <section class="carte" style="margin-top:1rem">
+    <h2>Pour comparer : la voix de cet appareil</h2>
+    <p class="aide">C'est la voix intégrée à l'ordinateur ou à la tablette (souvent plus robotique). Elle n'est pas utilisée par le site.</p>
+    <div class="outils"><select id="voix-systeme" style="max-width:320px"></select><button id="ecouter-systeme">▶ Écouter</button></div>
+  </section>
+</main>
+</body>
+</html>

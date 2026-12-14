@@ -1,0 +1,9 @@
+onnxruntime-web 1.31.1 MIT
+pdfjs-dist 4.10.38 Apache-2.0
+tesseract.js 5.1.1 Apache-2.0
+tesseract.js-core 5.1.1 Apache-2.0
+pdf-lib 1.17.1 MIT
+lamejs 1.2.1 LGPL-3.0
+@supabase/supabase-js 2.120.0 MIT
+@diffusionstudio/vits-web 1.0.3 MIT
+@diffusionstudio/piper-wasm 1.0.0 MIT

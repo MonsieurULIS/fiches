@@ -1,0 +1,15 @@
+Ce dossier est vide, et c'est normal.
+
+Les voix sont téléchargées depuis huggingface.co la première fois qu'on les utilise,
+puis gardées par le navigateur.
+
+Si le réseau de l'école bloque huggingface.co, on peut mettre les voix ici :
+pour chaque voix, deux fichiers, avec exactement ces noms
+(à télécharger sur https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR) :
+
+  fr_FR-siwis-medium.onnx      et  fr_FR-siwis-medium.onnx.json
+  fr_FR-upmc-medium.onnx       et  fr_FR-upmc-medium.onnx.json   (Jessica et Pierre)
+  fr_FR-tom-medium.onnx        et  fr_FR-tom-medium.onnx.json
+  fr_FR-gilles-low.onnx        et  fr_FR-gilles-low.onnx.json
+
+Le site les prendra ici en priorité.
