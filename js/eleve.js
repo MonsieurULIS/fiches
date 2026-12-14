@@ -40,6 +40,15 @@
   }
   var JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
   var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function hierDate() {
+    var d = new Date(); d.setDate(d.getDate() - 1);
+    var m = d.getMonth() + 1, j = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (j < 10 ? "0" : "") + j;
+  }
+  function dateLongue(iso) {
+    var p = String(iso).split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return JOURS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()];
+  }
   function dateDuJour() { var d = new Date(); return JOURS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()]; }
   function idValide(id) { return /^[0-9a-fA-F-]{10,40}$/.test(id || ""); }
 
@@ -202,25 +211,34 @@
       chargerFiches(eleveId, function (fiches) {
         vider(ecran);
         ecran.appendChild(barre(e.prenom || e.heros, eleveFixe ? null : function () { aller(""); }, e));
-        var auj = aujourdHui(), duJour = [], biblio = [];
+        var auj = aujourdHui(), duJour = [], biblio = [], veille = "", dHier = [];
         for (var i = 0; i < fiches.length; i++) {
-          if (fiches[i].rubrique === "garder") biblio.push(fiches[i]);
-          else if (!fiches[i].jour || fiches[i].jour === auj) duJour.push(fiches[i]);
+          var f = fiches[i];
+          if (f.rubrique === "garder") biblio.push(f);
+          else if (!f.jour || f.jour === auj) duJour.push(f);
+          else if (f.jour < auj && f.jour > veille) veille = f.jour; // le dernier jour de classe avant aujourd'hui
         }
+        for (var k = 0; k < fiches.length; k++) if (fiches[k].rubrique !== "garder" && fiches[k].jour === veille) dHier.push(fiches[k]);
         var t1 = el("h2", "partie", "☀️ Aujourd'hui");
         t1.appendChild(el("small", "", dateDuJour()));
         ecran.appendChild(t1);
         ecran.appendChild(zoneFiches(eleveId, duJour, false, "Pas de travail pour aujourd'hui."));
+        if (dHier.length) {
+          var t2 = el("h2", "partie hier", "⏪ " + (veille === hierDate() ? "Hier" : "La dernière fois"));
+          t2.appendChild(el("small", "", dateLongue(veille)));
+          ecran.appendChild(t2);
+          ecran.appendChild(zoneFiches(eleveId, dHier, false, "", "hier"));
+        }
         ecran.appendChild(el("h2", "partie biblio", "📚 Ma bibliothèque"));
         ecran.appendChild(zoneFiches(eleveId, biblio, true, "Rien pour le moment."));
       }, function () { probleme("Pas de connexion. Demande à un adulte.", router); });
     });
   }
 
-  function zoneFiches(eleveId, fiches, avecTitre, vide) {
+  function zoneFiches(eleveId, fiches, avecTitre, vide, classe) {
     var z = el("div", "zone");
     for (var i = 0; i < fiches.length; i++) (function (f) {
-      var b = el("button", "page" + (avecTitre ? " livre" : ""));
+      var b = el("button", "page" + (avecTitre ? " livre" : "") + (classe ? " " + classe : ""));
       b.setAttribute("aria-label", (avecTitre && f.titre ? f.titre + ", " : "") + "page " + f.lettre);
       b.appendChild(el("b", "", f.lettre));
       var img = document.createElement("img");
@@ -246,7 +264,7 @@
         if (!f) { aller("#e=" + eleveId); return; }
         chargerMorceaux(ficheId, function (morceaux) {
           vider(ecran);
-          var b = barre((f.rubrique === "garder" && f.titre ? f.titre + " · " : "") + "Page " + f.lettre, function () { aller("#e=" + eleveId); }, e);
+          var b = barre((f.rubrique === "garder" && f.titre ? f.titre + " · " : "") + (f.rubrique !== "garder" && f.jour && f.jour < aujourdHui() ? "Hier · " : "") + "Page " + f.lettre, function () { aller("#e=" + eleveId); }, e);
           var vig = el("button", "vignette");
           vig.setAttribute("aria-label", "Voir ma fiche en grand");
           var im = document.createElement("img");
