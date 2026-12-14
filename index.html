@@ -4,30 +4,94 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e4fa8">
+<meta name="apple-mobile-web-app-title" content="Mes fiches">
 <title>Mes fiches qui parlent</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23f9a825' stroke='%23c88a00' stroke-width='8'/%3E%3Ctext x='50' y='68' font-size='52' font-family='Arial' font-weight='bold' text-anchor='middle'%3E1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#fffdf7;color:#17212b;font:20px/1.4 Arial,Helvetica,sans-serif}
-.page{min-height:100vh;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;padding:24px}
-h1{font-size:34px;margin:0 0 6px;text-align:center}
-.pastille{display:inline-block;width:56px;height:56px;line-height:48px;border-radius:50%;background:#f9a825;border:4px solid #c88a00;font-weight:bold;font-size:30px;text-align:center;margin-bottom:12px}
-.choix{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:center;justify-content:center;margin-top:28px}
-.choix a{display:block;width:280px;margin:12px;padding:30px 20px;border-radius:26px;text-align:center;text-decoration:none;font-size:32px;font-weight:bold;border:5px solid}
-.choix a span{display:block;font-size:64px;line-height:1.1;margin-bottom:8px}
-.eleve{background:#f9a825;border-color:#c88a00;color:#17212b}
-.prof{background:#fff;border-color:#1565c0;color:#1565c0}
-.choix a:focus{outline:5px solid #17212b}
+html,body{margin:0;min-height:100%;background:#1e4fa8;color:#17212b;font:18px/1.45 Nunito,Arial,Helvetica,sans-serif}
+.ciel{position:relative;overflow:hidden;min-height:100vh;padding:28px 18px 40px;text-align:center;background:#1e4fa8}
+.ciel:before,.ciel:after{content:"";position:absolute;border-radius:50%;background:#2b62c4}
+.ciel:before{width:520px;height:520px;left:-200px;top:-240px}
+.ciel:after{width:420px;height:420px;right:-160px;bottom:-200px;background:#173f88}
+.contenu{position:relative;z-index:1;max-width:980px;margin:0 auto}
+.soleil{display:inline-block;width:76px;height:76px;line-height:66px;border-radius:50%;background:#ffc928;border:5px solid #f2a900;font:800 40px "Baloo 2",Arial;color:#17212b;box-shadow:0 0 0 10px rgba(255,201,40,.25)}
+h1{font:800 46px/1.05 "Baloo 2",Arial;color:#fff;margin:16px 0 6px;letter-spacing:.5px}
+.sous{color:#cfe0ff;font-size:20px;margin:0}
+.animaux{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-justify-content:center;justify-content:center;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:22px auto 6px}
+.animaux span{display:inline-block;width:62px;height:62px;margin:0 -6px;border-radius:50%;border:4px solid #1e4fa8;background:#1e4fa8}
+.animaux span:nth-child(odd){-webkit-transform:translateY(8px);transform:translateY(8px)}
+.animaux svg{width:100%;height:100%;display:block}
+.choix{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:center;justify-content:center;margin-top:24px}
+.carte{display:block;width:330px;margin:14px;padding:26px 22px 24px;border-radius:30px;text-decoration:none;color:#17212b;text-align:center;box-shadow:0 12px 0 rgba(0,0,0,.18);-webkit-transition:transform .15s;transition:transform .15s}
+.carte:active{-webkit-transform:translateY(6px);transform:translateY(6px);box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.carte:focus{outline:6px solid #ffc928;outline-offset:4px}
+.carte svg{width:150px;height:150px;display:block;margin:0 auto 8px}
+.carte b{display:block;font:800 40px/1.1 "Baloo 2",Arial}
+.carte small{display:block;font-size:18px;margin-top:6px;opacity:.85}
+.eleve{background:#ffc928}
+.prof{background:#fff}
+.prof b{color:#1e4fa8}
+.pied{color:#cfe0ff;font-size:15px;margin-top:26px}
+@media (max-width:560px){h1{font-size:36px}.carte{width:100%;margin:10px 0}.carte svg{width:120px;height:120px}}
+@media (prefers-reduced-motion:reduce){.carte{transition:none}}
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="pastille">1</div>
-  <h1>Mes fiches qui parlent</h1>
-  <div class="choix">
-    <a class="eleve" href="eleve.html"><span>🎧</span>Élève</a>
-    <a class="prof" href="prof.html"><span>📄</span>Enseignant</a>
+<div class="ciel">
+  <div class="contenu">
+    <div class="soleil">1</div>
+    <h1>Mes fiches qui parlent</h1>
+    <p class="sous">Je touche le numéro, j'écoute, je réponds.</p>
+    <div class="animaux" id="animaux" aria-hidden="true"></div>
+    <div class="choix">
+      <a class="carte eleve" href="eleve.html">
+        <svg viewBox="0 0 160 160" aria-hidden="true">
+          <circle cx="80" cy="80" r="72" fill="#fff" opacity=".55"/>
+          <path d="M38 92V80a42 42 0 0 1 84 0v12" fill="none" stroke="#17212b" stroke-width="10" stroke-linecap="round"/>
+          <rect x="26" y="86" width="26" height="40" rx="12" fill="#e53935"/>
+          <rect x="108" y="86" width="26" height="40" rx="12" fill="#e53935"/>
+          <circle cx="80" cy="96" r="20" fill="#f9a825" stroke="#c88a00" stroke-width="5"/>
+          <text x="80" y="105" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="26" fill="#17212b">1</text>
+          <path d="M140 52q8 10 0 20M148 44q14 18 0 36" fill="none" stroke="#17212b" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+        </svg>
+        <b>Élève</b>
+        <small>J'écoute mes fiches</small>
+      </a>
+      <a class="carte prof" href="prof.html">
+        <svg viewBox="0 0 160 160" aria-hidden="true">
+          <circle cx="80" cy="80" r="72" fill="#e3eefb"/>
+          <rect x="44" y="30" width="72" height="96" rx="8" fill="#fff" stroke="#1e4fa8" stroke-width="5"/>
+          <rect x="86" y="38" width="24" height="13" rx="3" fill="none" stroke="#1e4fa8" stroke-width="3"/>
+          <circle cx="58" cy="66" r="7" fill="#f9a825" stroke="#c88a00" stroke-width="2"/>
+          <path d="M70 66h34" stroke="#9db6dd" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="58" cy="86" r="7" fill="#f9a825" stroke="#c88a00" stroke-width="2"/>
+          <path d="M70 86h28" stroke="#9db6dd" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="58" cy="106" r="7" fill="#f9a825" stroke="#c88a00" stroke-width="2"/>
+          <path d="M70 106h32" stroke="#9db6dd" stroke-width="5" stroke-linecap="round"/>
+          <path d="M108 118l18-18 10 10-18 18h-10z" fill="#e53935"/>
+        </svg>
+        <b>Enseignant</b>
+        <small>Je dépose et je prépare</small>
+      </a>
+    </div>
+    <p class="pied">ULIS · fiches lues à voix haute</p>
   </div>
 </div>
+<script src="js/heros.js"></script>
+<script>
+(function () {
+  var z = document.getElementById("animaux");
+  if (!z || !window.Heros) return;
+  var a = ["renard", "panda", "lapin", "hibou", "chat", "ours", "pingouin", "grenouille", "souris"];
+  var c = ["#ef6c00", "#1565c0", "#ad1457", "#00838f", "#6a1b9a", "#2e7d32", "#c62828", "#558b2f", "#4e342e"];
+  var h = "";
+  for (var i = 0; i < a.length; i++) h += "<span>" + window.Heros.svg(a[i], c[i]) + "</span>";
+  z.innerHTML = h;
+})();
+</script>
 </body>
 </html>

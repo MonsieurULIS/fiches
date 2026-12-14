@@ -148,3 +148,13 @@ dialog label { margin-bottom: .6rem; }
 .deja-eleve ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
 .deja-eleve li { display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: baseline; padding: .3rem .5rem; border-radius: 8px; background: #fff; border: 1px solid var(--ligne); }
 .deja-eleve .quand { font-weight: 700; text-transform: capitalize; min-width: 9rem; }
+
+/* Habillage commun avec la page d'accueil */
+.haut { background: #1e4fa8; border-bottom: 0; color: #fff; }
+.haut h1, .haut h1 small { color: #fff; }
+.haut h1 small { opacity: .8; }
+.haut #qui { color: #cfe0ff; }
+.haut button.lien, .haut a.bouton { color: #fff; }
+.haut a.bouton { background: transparent; border-color: rgba(255,255,255,.5); }
+.haut .pastille { background: #ffc928; border-color: #f2a900; color: #17212b; }
+.haut h1 a { color: inherit; text-decoration: none; }
