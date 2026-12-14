@@ -93,6 +93,12 @@ insert into public.profs (user_id, nom)
   select id, split_part(email, '@', 1) from auth.users
   on conflict (user_id) do nothing;
 
+-- ---------- Accès par l'API (nécessaire si « Grant API access » n'est pas coché) ----------
+grant usage on schema public to anon, authenticated;
+grant select on public.eleves, public.fiches, public.morceaux to anon;
+grant select, insert, update, delete on public.eleves, public.fiches, public.morceaux, public.profs to authenticated;
+grant execute on function public.est_prof(), public.est_admin() to anon, authenticated;
+
 -- ---------- Droits (Row Level Security) ----------
 
 alter table public.profs    enable row level security;
