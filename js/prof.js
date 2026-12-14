@@ -143,7 +143,7 @@ function vuePrincipale() {
   const onglets = [
     ["depot", "Déposer une fiche"],
     ["fiches", "Les fiches"],
-    moi.prof.admin ? ["eleves", "Élèves"] : null,
+    ["eleves", moi.prof.admin ? "Élèves" : "Mes élèves"],
     moi.prof.admin ? ["collegues", "Collègues"] : null
   ].filter(Boolean);
   const nav = h("nav", { class: "onglets" },
@@ -184,7 +184,7 @@ async function vueDepot(zone) {
     } }, avatar(e), h("span", { class: "nom" }, e.prenom));
     grille.append(b);
   }
-  if (!eleves.length) grille.append(h("p", { class: "aide" }, moi.prof.admin ? "Ajoute d'abord des élèves dans l'onglet « Élèves »." : "Aucun élève pour le moment : demande à Lucas."));
+  if (!eleves.length) grille.append(h("p", { class: "aide" }, "Ajoute d'abord tes élèves dans l'onglet « Mes élèves »."));
 
   const nomFichier = h("span", { class: "nom-fichier" }, dep.fichier ? dep.fichier.name : "Aucun fichier choisi");
   const choisir = (f) => { if (!f) return; dep.fichier = f; dep.source = null; nomFichier.textContent = f.name; majBouton(); };
@@ -645,16 +645,18 @@ function cleLettre(l) { return (parseInt(l.slice(1), 10) || 1) * 100 + l.charCod
 //  ÉLÈVES (Lucas)
 // =====================================================================
 async function vueEleves(zone) {
-  const eleves = await api.eleves();
+  const tous = await api.eleves();
+  const eleves = moi.prof.admin ? tous : tous.filter((e) => e.cree_par === moi.user.id);
   const liste = h("div", { class: "liste-eleves" });
   zone.append(
     h("section", { class: "carte" },
-      h("h2", {}, "Les élèves"),
+      h("h2", {}, moi.prof.admin ? "Les élèves" : "Mes élèves"),
+      h("p", { class: "aide" }, "Chacun crée ses élèves ici. Quand tu déposes une fiche, tu peux la donner à n'importe quel élève du site (par exemple un élève de l'ULIS qui vient dans ta classe)."),
       h("p", { class: "aide" }, "Le prénom seulement (pas de nom de famille), et jamais de photo d'élève : un petit animal ou un emblème suffit pour qu'il se reconnaisse. Le « lien tablette » ouvre directement les fiches d'un élève : pratique pour un raccourci sur l'écran d'accueil."),
       liste,
       h("button", { class: "ajout", onclick: async () => {
         const couleurs = ["#ef6c00", "#1565c0", "#c62828", "#00838f", "#6a1b9a", "#2e7d32", "#ad1457", "#4e342e"];
-        await api.sauverEleve({ prenom: "Prénom", couleur: couleurs[eleves.length % couleurs.length], embleme: window.Heros.EMBLEMES[eleves.length % 9].id, ordre: eleves.length, actif: true });
+        await api.sauverEleve({ prenom: "Prénom", couleur: couleurs[eleves.length % couleurs.length], embleme: window.Heros.EMBLEMES[tous.length % 9].id, ordre: tous.length, actif: true }, moi.user.id);
         vuePrincipale();
       } }, "+ Ajouter un élève")));
 

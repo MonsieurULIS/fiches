@@ -65,11 +65,11 @@ export async function eleves() {
   return liste.sort((a, b) => (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom));
 }
 
-export async function sauverEleve(e) {
+export async function sauverEleve(e, userId) {
   const ligne = { prenom: e.prenom, couleur: e.couleur, embleme: e.embleme, image_path: e.image_path || null, ordre: e.ordre || 0, actif: e.actif !== false };
   if (DEMO) {
     const id = e.id || D().uuid();
-    return D().mettre("eleves", Object.assign({ id, created_at: new Date().toISOString() }, ligne));
+    return D().mettre("eleves", Object.assign({ id, cree_par: e.cree_par || userId || "demo", created_at: new Date().toISOString() }, ligne));
   }
   if (e.id) return verif(await sb.from("eleves").update(ligne).eq("id", e.id).select().single());
   return verif(await sb.from("eleves").insert(ligne).select().single());
@@ -77,7 +77,7 @@ export async function sauverEleve(e) {
 
 export async function supprimerEleve(id) {
   const sesFiches = (await fiches()).filter(f => f.eleve_id === id);
-  for (const f of sesFiches) await supprimerFiche(f);
+  for (const f of sesFiches) { try { await supprimerFiche(f); } catch (e) { /* fiche d'un collègue : partira avec l'élève */ } }
   if (DEMO) return D().enlever("eleves", id);
   verif(await sb.from("eleves").delete().eq("id", id));
 }

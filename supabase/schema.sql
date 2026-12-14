@@ -23,8 +23,10 @@ create table if not exists public.eleves (
   image_path text,
   ordre      integer not null default 0,
   actif      boolean not null default true,
+  cree_par   uuid references auth.users(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now()
 );
+alter table public.eleves add column if not exists cree_par uuid references auth.users(id) on delete set null default auth.uid();
 
 -- Les fiches déposées (une ligne par élève qui la reçoit)
 create table if not exists public.fiches (
@@ -113,9 +115,18 @@ drop policy if exists eleves_tablette on public.eleves;
 create policy eleves_tablette on public.eleves for select to anon using (actif);
 drop policy if exists eleves_profs on public.eleves;
 create policy eleves_profs on public.eleves for select to authenticated using (public.est_prof());
+-- chaque enseignant crée et gère ses élèves ; l'admin gère tout
 drop policy if exists eleves_admin on public.eleves;
-create policy eleves_admin on public.eleves for all to authenticated
-  using (public.est_admin()) with check (public.est_admin());
+drop policy if exists eleves_ajout on public.eleves;
+create policy eleves_ajout on public.eleves for insert to authenticated
+  with check (public.est_prof() and cree_par = auth.uid());
+drop policy if exists eleves_modif on public.eleves;
+create policy eleves_modif on public.eleves for update to authenticated
+  using (cree_par = auth.uid() or public.est_admin())
+  with check (cree_par = auth.uid() or public.est_admin());
+drop policy if exists eleves_suppr on public.eleves;
+create policy eleves_suppr on public.eleves for delete to authenticated
+  using (cree_par = auth.uid() or public.est_admin());
 
 -- fiches : la tablette voit les fiches visibles ; chacun gère les siennes, l'admin gère tout
 drop policy if exists fiches_tablette on public.fiches;

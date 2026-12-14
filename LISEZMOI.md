@@ -31,7 +31,7 @@ Aucun prénom n'est enregistré. Le texte des fiches est lu, et la voix fabriqu�
 ### 4. Créer les comptes enseignants
 1. Dans Supabase, va dans **Authentication > Users > Add user > Create new user**. Mets l'e-mail et un mot de passe provisoire, et coche **Auto Confirm User**.
 2. Commence par **ton** compte. Ensuite, dans **SQL Editor**, lance les 2 lignes écrites tout en bas de `schema.sql`, avec ton adresse : c'est ce qui te donne les droits d'administrateur.
-3. Ouvre `https://TON-USERNAME.github.io/fiches/prof.html`, connecte-toi, puis va dans l'onglet **Élèves** pour créer les héros.
+3. Ouvre `https://TON-USERNAME.github.io/fiches/prof.html`, connecte-toi, puis va dans l'onglet **Élèves** pour créer Sean et Gabano.
 4. Crée ensuite un compte pour Mme Bensalloua, M. Ledda et Mme Cossaro, puis écris leur nom dans l'onglet **Collègues**. Ils peuvent changer leur mot de passe avec « Mon mot de passe ».
 
 ### 5. Le réveil automatique
