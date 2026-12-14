@@ -149,7 +149,7 @@ function vuePrincipale() {
   const nav = h("nav", { class: "onglets" },
     onglets.map(([id, nom]) => h("button", { class: id === ongletCourant ? "actif" : "", onclick: () => { ongletCourant = id; vuePrincipale(); } }, nom)),
     h("a", { class: "onglet-lien", href: "essai-voix.html", target: "_blank" }, "Essayer les voix"),
-    h("a", { class: "onglet-lien", href: "index.html", target: "_blank" }, "Voir la tablette")
+    h("a", { class: "onglet-lien", href: "eleve.html", target: "_blank" }, "Voir la tablette")
   );
   const contenu = h("div", { id: "contenu" });
   vider(app).append(nav, contenu);
@@ -586,7 +586,7 @@ async function vueFin(faites) {
     h("p", { class: "aide" }, "Le PDF codé (lettre de page et pastilles jaunes) vient de se télécharger : il n'y a plus qu'à l'imprimer. Il reste aussi dans « Les fiches », bouton 📄 PDF."),
     h("div", { class: "actions" },
       h("button", { class: "principal", onclick: () => { nouveauDepot(); vuePrincipale(); } }, "Déposer une autre fiche"),
-      eleves.length === 1 ? h("a", { class: "bouton", href: "index.html?e=" + eleves[0].id, target: "_blank" }, "Voir sa tablette") : null)
+      eleves.length === 1 ? h("a", { class: "bouton", href: "eleve.html?e=" + eleves[0].id, target: "_blank" }, "Voir sa tablette") : null)
   ));
   // le PDF codé (lettre + numéros) se télécharge tout seul : il n'y a plus qu'à l'imprimer
   faites.forEach((f, i) => setTimeout(() => {
@@ -628,7 +628,7 @@ async function vueFiches(zone) {
       }
       corps.append(h("section", { class: "carte eleve-fiches" },
         h("div", { class: "tete-eleve" }, avatar(e, "avatar petit"), h("h2", {}, e.prenom), h("span", { class: "espace" }),
-          h("a", { class: "bouton", href: "index.html?e=" + e.id, target: "_blank" }, "Voir sa tablette"),
+          h("a", { class: "bouton", href: "eleve.html?e=" + e.id, target: "_blank" }, "Voir sa tablette"),
           passees.length ? h("button", { class: "danger", onclick: async () => {
             if (!confirm(`Effacer le travail des jours passés de ${e.prenom} (${passees.length} fiche(s)) ? La bibliothèque ne bouge pas.`)) return;
             const a = attente("J'efface…");
@@ -726,7 +726,7 @@ async function vueEleves(zone) {
         h("button", { class: "petit", disabled: k === 0, onclick: async () => { const a = eleves[k - 1]; [a.ordre, e.ordre] = [k, k - 1]; await api.sauverEleve(a); await api.sauverEleve(e); vuePrincipale(); } }, "↑"),
         h("button", { class: "petit", disabled: k === eleves.length - 1, onclick: async () => { const b = eleves[k + 1]; [b.ordre, e.ordre] = [k, k + 1]; await api.sauverEleve(b); await api.sauverEleve(e); vuePrincipale(); } }, "↓"),
         h("button", { class: "petit", onclick: async () => {
-          const lien = new URL("index.html?e=" + e.id, location.href).href;
+          const lien = new URL("eleve.html?e=" + e.id, location.href).href;
           try { await navigator.clipboard.writeText(lien); message("Lien copié : " + lien); } catch { prompt("Lien tablette :", lien); }
         } }, "Lien tablette"),
         h("button", { class: "petit principal", onclick: async () => { try { e.ordre = k; await api.sauverEleve(e); message("Enregistré."); majApercu(); } catch (err) { message(err.message, "erreur"); } } }, "Enregistrer"),

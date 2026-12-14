@@ -39,8 +39,8 @@ Supabase gratuit se met en pause après une semaine sans activité (pendant les 
 Si le projet est quand même en pause : dans Supabase, clique sur **Restore project**.
 
 ### 6. La tablette
-- Ouvre `https://TON-USERNAME.github.io/fiches/` dans le navigateur de la tablette, puis **Ajouter à l'écran d'accueil**.
-- Pour qu'un élève arrive directement sur ses fiches, prends son **lien tablette** dans l'onglet Élèves (`…/fiches/?e=…`).
+- Ouvre `https://TON-USERNAME.github.io/fiches/` (choisir « Élève ») dans le navigateur de la tablette, puis **Ajouter à l'écran d'accueil**.
+- Pour qu'un élève arrive directement sur ses fiches, prends son **lien tablette** dans l'onglet Élèves (`…/fiches/eleve.html?e=…`).
 - La tablette n'a besoin d'aucun compte : elle peut seulement écouter.
 
 ---
