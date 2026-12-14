@@ -61,11 +61,12 @@ export async function eleves() {
   let liste;
   if (DEMO) liste = await D().tout("eleves");
   else liste = verif(await sb.from("eleves").select("*"));
-  return liste.sort((a, b) => (a.ordre - b.ordre) || a.heros.localeCompare(b.heros));
+  for (const e of liste) e.prenom = e.prenom || e.heros || "";
+  return liste.sort((a, b) => (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom));
 }
 
 export async function sauverEleve(e) {
-  const ligne = { heros: e.heros, couleur: e.couleur, embleme: e.embleme, image_path: e.image_path || null, ordre: e.ordre || 0, actif: e.actif !== false };
+  const ligne = { prenom: e.prenom, couleur: e.couleur, embleme: e.embleme, image_path: e.image_path || null, ordre: e.ordre || 0, actif: e.actif !== false };
   if (DEMO) {
     const id = e.id || D().uuid();
     return D().mettre("eleves", Object.assign({ id, created_at: new Date().toISOString() }, ligne));
@@ -119,6 +120,7 @@ export async function fiches() {
   let liste;
   if (DEMO) liste = await D().tout("fiches");
   else liste = verif(await sb.from("fiches").select("*"));
+  for (const f of liste) f.rubrique = f.rubrique || "jour";
   return liste.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
@@ -129,11 +131,17 @@ export async function morceaux(ficheId) {
   return liste.sort((a, b) => a.numero - b.numero);
 }
 
-// Lettres déjà utilisées par chaque élève (fiches visibles ou gardées)
+// Où se range une fiche : le travail d'un jour donné, ou la bibliothèque
+export const casier = (rubrique, jour) => (rubrique === "garder" ? "garder" : "jour:" + jour);
+
+// Lettres déjà utilisées : par élève et par casier (chaque jour repart de A)
 export async function lettresPrises() {
-  const parEleve = {};
-  for (const f of await fiches()) (parEleve[f.eleve_id] = parEleve[f.eleve_id] || new Set()).add(f.lettre);
-  return parEleve;
+  const r = {};
+  for (const f of await fiches()) {
+    const cle = f.eleve_id + "|" + casier(f.rubrique, f.jour);
+    (r[cle] = r[cle] || new Set()).add(f.lettre);
+  }
+  return r;
 }
 
 // rows : lignes « fiches » déjà complètes (avec id) ; listeMorceaux : morceaux communs (sans fiche_id)

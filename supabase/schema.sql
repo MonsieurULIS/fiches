@@ -14,12 +14,12 @@ create table if not exists public.profs (
   created_at timestamptz not null default now()
 );
 
--- Les élèves : AUCUN prénom, seulement un héros (nom inventé, couleur, image)
+-- Les élèves : le prénom seulement (pas de nom de famille, pas de photo), une couleur et un petit animal
 create table if not exists public.eleves (
   id         uuid primary key default gen_random_uuid(),
-  heros      text not null,
+  prenom     text not null,
   couleur    text not null default '#1565c0',
-  embleme    text not null default 'etoile',
+  embleme    text not null default 'chat',
   image_path text,
   ordre      integer not null default 0,
   actif      boolean not null default true,
@@ -31,6 +31,8 @@ create table if not exists public.fiches (
   id            uuid primary key default gen_random_uuid(),
   eleve_id      uuid not null references public.eleves(id) on delete cascade,
   groupe        uuid not null,                 -- même fiche donnée à plusieurs élèves = même groupe
+  rubrique      text not null default 'jour' check (rubrique in ('jour', 'garder')), -- travail du jour / bibliothèque
+  jour          date,                          -- pour le travail du jour
   lettre        text not null,
   titre         text not null default '',
   visible       boolean not null default true, -- false = retirée de la tablette mais gardée
@@ -43,6 +45,8 @@ create table if not exists public.fiches (
 );
 create index if not exists fiches_eleve_idx on public.fiches(eleve_id);
 create index if not exists fiches_groupe_idx on public.fiches(groupe);
+alter table public.fiches add column if not exists rubrique text not null default 'jour';
+alter table public.fiches add column if not exists jour date;
 
 -- Les morceaux lus à voix haute (numéros jaunes)
 create table if not exists public.morceaux (

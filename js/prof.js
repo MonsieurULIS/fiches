@@ -25,6 +25,8 @@ function h(tag, props, ...enfants) {
 const $ = (s, r = document) => r.querySelector(s);
 const vider = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const aujourdHui = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const jourLong = (j) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 const dateCourte = (iso) => { const d = new Date(iso); return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }); };
 
 function lettres(n) { // A…Z puis A2…Z2…
@@ -163,7 +165,8 @@ function nouveauDepot() {
     eleves: new Set(), fichier: null, titre: "", source: null, pages: [], i: 0,
     voix: localStorage.getItem("voix") || "siwis",
     vitesse: localStorage.getItem("vitesse") || "calme",
-    dejaNumerotee: false, envoyees: []
+    dejaNumerotee: false, envoyees: [],
+    rubrique: "jour", jour: aujourdHui()
   };
 }
 const cacheSons = new Map();
@@ -178,7 +181,7 @@ async function vueDepot(zone) {
     const b = h("button", { class: "tuile" + (dep.eleves.has(e.id) ? " choisi" : ""), "aria-pressed": dep.eleves.has(e.id) ? "true" : "false", onclick: () => {
       if (dep.eleves.has(e.id)) dep.eleves.delete(e.id); else dep.eleves.add(e.id);
       b.classList.toggle("choisi"); b.setAttribute("aria-pressed", dep.eleves.has(e.id)); majBouton();
-    } }, avatar(e), h("span", { class: "nom" }, e.heros));
+    } }, avatar(e), h("span", { class: "nom" }, e.prenom));
     grille.append(b);
   }
   if (!eleves.length) grille.append(h("p", { class: "aide" }, moi.prof.admin ? "Ajoute d'abord des élèves dans l'onglet « Élèves »." : "Aucun élève pour le moment : demande à Lucas."));
@@ -200,10 +203,25 @@ async function vueDepot(zone) {
   zone.append(
     h("section", { class: "carte" }, h("h2", {}, "1. Pour quel élève ?"), h("p", { class: "aide" }, "Tu peux en choisir plusieurs : chacun recevra la même fiche."), grille),
     h("section", { class: "carte" }, h("h2", {}, "2. La fiche"), depot),
-    h("section", { class: "carte" }, h("h2", {}, "3. Un titre pour s'y retrouver (facultatif)"), titre),
+    h("section", { class: "carte" }, h("h2", {}, "3. Où la ranger sur la tablette ?"), choixRubrique()),
+    h("section", { class: "carte" }, h("h2", {}, "4. Un titre pour s'y retrouver"), titre,
+      h("p", { class: "aide" }, "Facultatif pour le travail du jour. Pour la bibliothèque, il s'affiche sous la fiche (ex. « Toto l'ornithorynque »).")),
     h("div", { class: "actions" }, h("button", { id: "lire", class: "principal gros", disabled: true, onclick: lancerLecture }, "Lire la fiche →"))
   );
   majBouton();
+}
+
+function choixRubrique() {
+  const date = h("input", { type: "date", value: dep.jour, onchange: (ev) => { dep.jour = ev.target.value || aujourdHui(); } });
+  const radio = (val, titre, aide, extra) => h("label", { class: "rubrique" + (dep.rubrique === val ? " choisi" : "") },
+    h("input", { type: "radio", name: "rubrique", value: val, checked: dep.rubrique === val, onchange: () => {
+      dep.rubrique = val;
+      document.querySelectorAll(".rubrique").forEach((x) => x.classList.toggle("choisi", x.querySelector("input").checked));
+    } }),
+    h("span", {}, h("strong", {}, titre), h("span", { class: "aide" }, aide), extra));
+  return h("div", { class: "rubriques" },
+    radio("jour", "☀️ Travail du jour", "Rangé dans « Aujourd'hui ». On l'efface ensuite.", h("span", { class: "date" }, "pour le ", date)),
+    radio("garder", "📚 Ma bibliothèque", "Reste plusieurs semaines ou plusieurs mois (une BD, un livre, une fiche outil…)."));
 }
 
 async function lancerLecture() {
@@ -220,7 +238,8 @@ async function lancerLecture() {
   // lettres libres pour tous les élèves choisis
   const prises = await api.lettresPrises();
   const interdites = new Set();
-  for (const id of dep.eleves) for (const l of prises[id] || []) interdites.add(l);
+  const cas = api.casier(dep.rubrique, dep.jour);
+  for (const id of dep.eleves) for (const l of prises[id + "|" + cas] || []) interdites.add(l);
   const libres = TOUTES_LETTRES.filter((l) => !interdites.has(l));
   dep.interdites = interdites;
   dep.pages = numeros.map((n, k) => ({ numero: n, rotation: 0, lettre: libres[k], badge: { x: 0.87, y: 0.035 }, blocs: null }));
@@ -513,7 +532,8 @@ async function envoyer() {
       const titre = (dep.titre || "").trim() + (dep.pages.length > 1 ? ` (p. ${p.numero})` : "");
       const rows = eleves.map((id) => ({
         id: window.DemoStore.uuid(), eleve_id: id, groupe, lettre: p.lettre, titre: titre.trim(), visible: true,
-        image_path: cheminImage, vignette_path: cheminVignette, pdf_path: cheminPdf, voix: dep.voix
+        image_path: cheminImage, vignette_path: cheminVignette, pdf_path: cheminPdf, voix: dep.voix,
+        rubrique: dep.rubrique, jour: dep.rubrique === "jour" ? dep.jour : null
       }));
       await api.creerFiches(rows, morceaux, moi.user.id);
       faites.push({ lettre: p.lettre, pdf: blobPdf, nb: lus.length });
@@ -533,7 +553,8 @@ async function vueFin(faites) {
   const nomFichier = (l) => `fiche-page-${l}-${(dep.titre || "sans-titre").normalize("NFD").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40)}.pdf`;
   zone.append(h("section", { class: "carte fin" },
     h("h2", {}, "C'est prêt ! 🎉"),
-    h("p", {}, "Sur la tablette, pour ", eleves.map((e, i) => [i ? ", " : "", h("strong", {}, e.heros)]), " :"),
+    h("p", {}, "Sur la tablette de ", eleves.map((e, i) => [i ? ", " : "", h("strong", {}, e.prenom)]),
+      dep.rubrique === "garder" ? ", dans « 📚 Ma bibliothèque » :" : `, dans « ☀️ Aujourd'hui » pour ${dep.jour === aujourdHui() ? "aujourd'hui" : "le " + jourLong(dep.jour)} :`),
     h("ul", {}, faites.map((f) => h("li", {}, h("strong", {}, "Page " + f.lettre), ` · ${f.nb} morceau${f.nb > 1 ? "x" : ""} à écouter `,
       h("a", { class: "bouton", href: URL.createObjectURL(f.pdf), download: nomFichier(f.lettre) }, "📄 Télécharger le PDF à imprimer")))),
     h("p", { class: "aide" }, "Imprime ce PDF : l'élève y retrouve la lettre et les pastilles jaunes de la tablette."),
@@ -560,19 +581,36 @@ async function vueFiches(zone) {
     vider(corps);
     const visibles = fiches.filter((f) => !seulementMiennes || f.auteur === moi.user.id);
     if (!visibles.length) { corps.append(h("p", { class: "aide" }, "Aucune fiche pour le moment.")); return; }
+    const auj = aujourdHui();
     for (const e of eleves) {
-      const siennes = visibles.filter((f) => f.eleve_id === e.id).sort((a, b) => cleLettre(a.lettre) - cleLettre(b.lettre));
+      const siennes = visibles.filter((f) => f.eleve_id === e.id);
       if (!siennes.length) continue;
-      const gerables = siennes.filter((f) => f.visible && peutGerer(f));
+      const duJour = siennes.filter((f) => f.rubrique !== "garder")
+        .sort((x, y) => String(y.jour).localeCompare(String(x.jour)) || cleLettre(x.lettre) - cleLettre(y.lettre));
+      const biblio = siennes.filter((f) => f.rubrique === "garder").sort((x, y) => cleLettre(x.lettre) - cleLettre(y.lettre));
+      const passees = duJour.filter((f) => f.jour && f.jour < auj && peutGerer(f));
+      // regrouper le travail du jour par date
+      const parJour = [];
+      for (const f of duJour) {
+        const g = parJour.find((x) => x.jour === f.jour);
+        if (g) g.fiches.push(f); else parJour.push({ jour: f.jour, fiches: [f] });
+      }
       corps.append(h("section", { class: "carte eleve-fiches" },
-        h("div", { class: "tete-eleve" }, avatar(e, "avatar petit"), h("h2", {}, e.heros), h("span", { class: "espace" }),
+        h("div", { class: "tete-eleve" }, avatar(e, "avatar petit"), h("h2", {}, e.prenom), h("span", { class: "espace" }),
           h("a", { class: "bouton", href: "index.html?e=" + e.id, target: "_blank" }, "Voir sa tablette"),
-          gerables.length ? h("button", { onclick: async () => {
-            if (!confirm(`Retirer de la tablette les ${gerables.length} fiche(s) de ${e.heros} ? Elles restent ici et pourront être remises.`)) return;
-            for (const f of gerables) { await api.majFiche(f.id, { visible: false }); f.visible = false; }
-            remplir();
-          } }, "Tout retirer de la tablette") : null),
-        h("ul", { class: "liste-fiches" }, siennes.map((f) => ligneFiche(f)))));
+          passees.length ? h("button", { class: "danger", onclick: async () => {
+            if (!confirm(`Effacer le travail des jours passés de ${e.prenom} (${passees.length} fiche(s)) ? La bibliothèque ne bouge pas.`)) return;
+            const a = attente("J'efface…");
+            for (const f of passees) { await api.supprimerFiche(f); fiches.splice(fiches.indexOf(f), 1); }
+            a.fin(); remplir(); message("Travail des jours passés effacé.");
+          } }, "Effacer les jours passés") : null),
+        h("h3", { class: "rubrique-titre" }, "☀️ Travail du jour"),
+        parJour.length ? parJour.map((g) => [
+          h("p", { class: "jour" + (g.jour === auj ? " auj" : "") }, g.jour === auj ? "Aujourd'hui" : g.jour ? jourLong(g.jour) : "Sans date"),
+          h("ul", { class: "liste-fiches" }, g.fiches.map((f) => ligneFiche(f)))
+        ]) : h("p", { class: "aide" }, "Rien pour le moment."),
+        h("h3", { class: "rubrique-titre" }, "📚 Ma bibliothèque"),
+        biblio.length ? h("ul", { class: "liste-fiches" }, biblio.map((f) => ligneFiche(f))) : h("p", { class: "aide" }, "Rien pour le moment.")));
     }
   }
 
@@ -612,18 +650,18 @@ async function vueEleves(zone) {
   zone.append(
     h("section", { class: "carte" },
       h("h2", {}, "Les élèves"),
-      h("p", { class: "aide" }, "Aucun prénom ici : chaque élève est un héros (nom inventé, couleur, image). Tu dis à chaque collègue quel héros est son élève. Le « lien tablette » ouvre directement les fiches d'un élève : pratique pour un raccourci sur l'écran d'accueil."),
+      h("p", { class: "aide" }, "Le prénom seulement (pas de nom de famille), et jamais de photo d'élève : un petit animal ou un emblème suffit pour qu'il se reconnaisse. Le « lien tablette » ouvre directement les fiches d'un élève : pratique pour un raccourci sur l'écran d'accueil."),
       liste,
       h("button", { class: "ajout", onclick: async () => {
         const couleurs = ["#ef6c00", "#1565c0", "#c62828", "#00838f", "#6a1b9a", "#2e7d32", "#ad1457", "#4e342e"];
-        await api.sauverEleve({ heros: "Nouveau héros", couleur: couleurs[eleves.length % couleurs.length], embleme: window.Heros.EMBLEMES[eleves.length % window.Heros.EMBLEMES.length].id, ordre: eleves.length, actif: true });
+        await api.sauverEleve({ prenom: "Prénom", couleur: couleurs[eleves.length % couleurs.length], embleme: window.Heros.EMBLEMES[eleves.length % 9].id, ordre: eleves.length, actif: true });
         vuePrincipale();
       } }, "+ Ajouter un élève")));
 
   eleves.forEach((e, k) => {
     const apercu = avatar(e, "avatar moyen");
     const majApercu = () => { const n = avatar(e, "avatar moyen"); apercu.replaceWith(n); };
-    const nom = h("input", { type: "text", value: e.heros, maxlength: 40, oninput: (ev) => { e.heros = ev.target.value; } });
+    const nom = h("input", { type: "text", value: e.prenom, maxlength: 40, oninput: (ev) => { e.prenom = ev.target.value; } });
     const couleur = h("input", { type: "color", value: e.couleur, oninput: (ev) => { e.couleur = ev.target.value; if (!e.image_path) apercu.innerHTML = window.Heros.svg(e.embleme, e.couleur); } });
     const embleme = h("select", { onchange: (ev) => { e.embleme = ev.target.value; if (!e.image_path) apercu.innerHTML = window.Heros.svg(e.embleme, e.couleur); } },
       window.Heros.EMBLEMES.map((x) => h("option", { value: x.id, selected: x.id === e.embleme }, x.nom)));
@@ -633,7 +671,7 @@ async function vueEleves(zone) {
       const a = attente("J'envoie l'image…");
       try {
         const petit = await reduireImage(f, 400);
-        const chemin = `heros/${e.id}-${Date.now()}.png`;
+        const chemin = `eleves/${e.id}-${Date.now()}.png`;
         await api.envoyerFichier(chemin, petit, "image/png");
         const ancien = e.image_path;
         e.image_path = chemin;
@@ -645,12 +683,12 @@ async function vueEleves(zone) {
     liste.append(h("div", { class: "ligne-eleve" + (e.actif ? "" : " inactif") },
       apercu,
       h("div", { class: "champs" },
-        h("label", {}, "Nom du héros ", nom),
+        h("label", {}, "Prénom ", nom),
         h("label", {}, "Couleur ", couleur),
-        h("label", {}, "Emblème ", embleme),
+        h("label", {}, "Animal ou emblème ", embleme),
         h("label", { class: "case" }, actif, " Visible sur la tablette")),
       h("div", { class: "outils" },
-        h("button", { class: "petit", onclick: () => image.click() }, e.image_path ? "Changer l'image" : "Mettre une image"),
+        h("button", { class: "petit", onclick: () => image.click() }, e.image_path ? "Changer l'image" : "Mettre une autre image (pas de photo)"),
         e.image_path ? h("button", { class: "petit", onclick: async () => { const ancien = e.image_path; e.image_path = null; await api.sauverEleve(e); api.supprimerFichiers([ancien]).catch(() => {}); vuePrincipale(); } }, "Enlever l'image") : null,
         h("button", { class: "petit", disabled: k === 0, onclick: async () => { const a = eleves[k - 1]; [a.ordre, e.ordre] = [k, k - 1]; await api.sauverEleve(a); await api.sauverEleve(e); vuePrincipale(); } }, "↑"),
         h("button", { class: "petit", disabled: k === eleves.length - 1, onclick: async () => { const b = eleves[k + 1]; [b.ordre, e.ordre] = [k, k + 1]; await api.sauverEleve(b); await api.sauverEleve(e); vuePrincipale(); } }, "↓"),
@@ -660,7 +698,7 @@ async function vueEleves(zone) {
         } }, "Lien tablette"),
         h("button", { class: "petit principal", onclick: async () => { try { e.ordre = k; await api.sauverEleve(e); message("Enregistré."); majApercu(); } catch (err) { message(err.message, "erreur"); } } }, "Enregistrer"),
         h("button", { class: "petit danger", onclick: async () => {
-          if (!confirm(`Supprimer ${e.heros} et toutes ses fiches ?`)) return;
+          if (!confirm(`Supprimer ${e.prenom} et toutes ses fiches ?`)) return;
           await api.supprimerEleve(e.id); vuePrincipale();
         } }, "Supprimer")),
       image));

@@ -53,10 +53,10 @@
   }
 
   var HEROS_DEMO = [
-    { heros: "Super Comète", couleur: "#ef6c00", embleme: "comete" },
-    { heros: "Super Fusée", couleur: "#1565c0", embleme: "fusee" },
-    { heros: "Super Volcan", couleur: "#c62828", embleme: "volcan" },
-    { heros: "Super Flocon", couleur: "#00838f", embleme: "flocon" }
+    { prenom: "Sean", couleur: "#ef6c00", embleme: "renard" },
+    { prenom: "Gabano", couleur: "#1565c0", embleme: "panda" },
+    { prenom: "Myriam", couleur: "#ad1457", embleme: "lapin" },
+    { prenom: "Amélia", couleur: "#00838f", embleme: "hibou" }
   ];
 
   function preparer() {
@@ -65,7 +65,7 @@
       var ps = [];
       for (var i = 0; i < HEROS_DEMO.length; i++) {
         var h = HEROS_DEMO[i];
-        ps.push(mettre("eleves", { id: uuid(), heros: h.heros, couleur: h.couleur, embleme: h.embleme, image_path: null, ordre: i, actif: true, created_at: new Date().toISOString() }));
+        ps.push(mettre("eleves", { id: uuid(), prenom: h.prenom, couleur: h.couleur, embleme: h.embleme, image_path: null, ordre: i, actif: true, created_at: new Date().toISOString() }));
       }
       ps.push(mettre("profs", { user_id: "demo", nom: "Démo (Lucas)", admin: true }));
       return Promise.all(ps);

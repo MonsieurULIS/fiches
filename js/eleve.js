@@ -34,6 +34,13 @@
   }
   function vider(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
   function cleLettre(l) { return (parseInt(l.substring(1), 10) || 1) * 100 + l.charCodeAt(0); }
+  function aujourdHui() {
+    var d = new Date(), m = d.getMonth() + 1, j = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (j < 10 ? "0" : "") + j;
+  }
+  var JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function dateDuJour() { var d = new Date(); return JOURS[d.getDay()] + " " + d.getDate() + " " + MOIS[d.getMonth()]; }
   function idValide(id) { return /^[0-9a-fA-F-]{10,40}$/.test(id || ""); }
 
   function lire(chemin, ok, ko) {
@@ -70,7 +77,7 @@
       }, ko);
       return;
     }
-    lire("eleves?select=id,heros,couleur,embleme,image_path,ordre&actif=eq.true&order=ordre.asc", function (l) { cacheEleves = l; ok(l); }, ko);
+    lire("eleves?select=id,prenom,couleur,embleme,image_path,ordre&actif=eq.true&order=ordre.asc", function (l) { cacheEleves = l; ok(l); }, ko);
   }
   function chargerFiches(eleveId, ok, ko) {
     function trier(l) { l.sort(function (a, b) { return cleLettre(a.lettre) - cleLettre(b.lettre); }); return l; }
@@ -82,7 +89,7 @@
       }, ko);
       return;
     }
-    lire("fiches?select=id,lettre,titre,vignette_path,image_path&visible=eq.true&eleve_id=eq." + eleveId, function (l) { ok(trier(l)); }, ko);
+    lire("fiches?select=id,lettre,titre,vignette_path,image_path,rubrique,jour&visible=eq.true&eleve_id=eq." + eleveId, function (l) { ok(trier(l)); }, ko);
   }
   function chargerMorceaux(ficheId, ok, ko) {
     if (DEMO) {
@@ -171,7 +178,7 @@
       for (var i = 0; i < liste.length; i++) (function (e) {
         var b = el("button", "heros");
         b.appendChild(avatar(e));
-        b.appendChild(el("span", "", e.heros));
+        b.appendChild(el("span", "", e.prenom || e.heros));
         b.onclick = function () { aller("#e=" + e.id); };
         z.appendChild(b);
       })(liste[i]);
@@ -194,28 +201,38 @@
       if (!e) { aller(""); return; }
       chargerFiches(eleveId, function (fiches) {
         vider(ecran);
-        ecran.appendChild(barre("Mes pages", eleveFixe ? null : function () { aller(""); }, e));
-        var z = el("div", "zone");
-        for (var i = 0; i < fiches.length; i++) (function (f) {
-          var b = el("button", "page");
-          b.setAttribute("aria-label", "Page " + f.lettre);
-          b.appendChild(el("b", "", f.lettre));
-          var img = document.createElement("img");
-          img.alt = "";
-          urlFichier(f.vignette_path, function (u) { if (u) img.src = u; });
-          b.appendChild(img);
-          b.onclick = function () { aller("#e=" + eleveId + "&f=" + f.id); };
-          z.appendChild(b);
-        })(fiches[i]);
-        ecran.appendChild(z);
-        if (!fiches.length) {
-          var v = el("div", "vide");
-          v.appendChild(el("span", "gros", "😊"));
-          v.appendChild(el("div", "", "Pas de fiche pour le moment."));
-          ecran.appendChild(v);
+        ecran.appendChild(barre(e.prenom || e.heros, eleveFixe ? null : function () { aller(""); }, e));
+        var auj = aujourdHui(), duJour = [], biblio = [];
+        for (var i = 0; i < fiches.length; i++) {
+          if (fiches[i].rubrique === "garder") biblio.push(fiches[i]);
+          else if (!fiches[i].jour || fiches[i].jour === auj) duJour.push(fiches[i]);
         }
+        var t1 = el("h2", "partie", "☀️ Aujourd'hui");
+        t1.appendChild(el("small", "", dateDuJour()));
+        ecran.appendChild(t1);
+        ecran.appendChild(zoneFiches(eleveId, duJour, false, "Pas de travail pour aujourd'hui."));
+        ecran.appendChild(el("h2", "partie biblio", "📚 Ma bibliothèque"));
+        ecran.appendChild(zoneFiches(eleveId, biblio, true, "Rien pour le moment."));
       }, function () { probleme("Pas de connexion. Demande à un adulte.", router); });
     });
+  }
+
+  function zoneFiches(eleveId, fiches, avecTitre, vide) {
+    var z = el("div", "zone");
+    for (var i = 0; i < fiches.length; i++) (function (f) {
+      var b = el("button", "page" + (avecTitre ? " livre" : ""));
+      b.setAttribute("aria-label", (avecTitre && f.titre ? f.titre + ", " : "") + "page " + f.lettre);
+      b.appendChild(el("b", "", f.lettre));
+      var img = document.createElement("img");
+      img.alt = "";
+      urlFichier(f.vignette_path, function (u) { if (u) img.src = u; });
+      b.appendChild(img);
+      if (avecTitre && f.titre) b.appendChild(el("span", "titre-livre", f.titre));
+      b.onclick = function () { aller("#e=" + eleveId + "&f=" + f.id); };
+      z.appendChild(b);
+    })(fiches[i]);
+    if (!fiches.length) z.appendChild(el("p", "rien", vide));
+    return z;
   }
 
   function ecranNumeros(eleveId, ficheId) {
@@ -229,7 +246,7 @@
         if (!f) { aller("#e=" + eleveId); return; }
         chargerMorceaux(ficheId, function (morceaux) {
           vider(ecran);
-          var b = barre("Page " + f.lettre, function () { aller("#e=" + eleveId); }, e);
+          var b = barre((f.rubrique === "garder" && f.titre ? f.titre + " · " : "") + "Page " + f.lettre, function () { aller("#e=" + eleveId); }, e);
           var vig = el("button", "vignette");
           vig.setAttribute("aria-label", "Voir ma fiche en grand");
           var im = document.createElement("img");
