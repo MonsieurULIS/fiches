@@ -213,7 +213,7 @@ async function vueDepot(zone) {
 
   const nomFichier = h("span", { class: "nom-fichier" }, dep.fichier ? dep.fichier.name : "Aucun fichier choisi");
   const choisir = (f) => { if (!f) return; dep.fichier = f; dep.source = null; nomFichier.textContent = f.name; majBouton(); };
-  const inFichier = h("input", { type: "file", accept: ".pdf,application/pdf,image/*", hidden: true, onchange: (ev) => choisir(ev.target.files[0]) });
+  const inFichier = h("input", { type: "file", accept: ".pdf,application/pdf,image/*,.html,text/html", hidden: true, onchange: (ev) => choisir(ev.target.files[0]) });
   const inPhoto = h("input", { type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: (ev) => choisir(ev.target.files[0]) });
   const depot = h("div", { class: "zone-depot",
     ondragover: (ev) => { ev.preventDefault(); depot.classList.add("survol"); },
@@ -221,7 +221,7 @@ async function vueDepot(zone) {
     ondrop: (ev) => { ev.preventDefault(); depot.classList.remove("survol"); choisir(ev.dataTransfer.files[0]); } },
     h("button", { class: "gros", onclick: () => inFichier.click() }, "📄 Choisir un PDF ou une photo"),
     h("button", { class: "gros", onclick: () => inPhoto.click() }, "📷 Prendre une photo"),
-    h("p", { class: "aide" }, "ou glisse le fichier ici · Dépose la fiche vierge, sans le prénom de l'élève."),
+    h("p", { class: "aide" }, "ou glisse le fichier ici · Dépose la fiche vierge, sans le prénom de l'élève. Une page à écouter toute faite (fichier .html, comme le livre audio de Toto) est rangée telle quelle."),
     nomFichier, inFichier, inPhoto);
   const titre = h("input", { type: "text", maxlength: 80, value: dep.titre, placeholder: "ex. Lecture : le bonhomme de neige", oninput: (ev) => { dep.titre = ev.target.value; } });
 
@@ -256,6 +256,7 @@ async function lancerLecture() {
     dep.source = await ouvrirFichier(dep.fichier);
     a.fin();
   } catch (e) { a.fin(); return message(e.message, "erreur"); }
+  if (dep.source.type === "html") return deposerPageHtml();
   let numeros = [1];
   if (dep.source.nbPages > 1) {
     numeros = await choisirPages(dep.source.nbPages);
@@ -273,6 +274,51 @@ async function lancerLecture() {
   dep.etape = "relecture";
   await analyserPage(dep.pages[0]);
   vuePrincipale();
+}
+
+// Une page interactive toute faite (fichier .html, ex. le livre audio de Toto) : on la range telle quelle
+async function deposerPageHtml() {
+  const f = dep.source.fichier;
+  if (f.size > 45 * 1024 * 1024) return message("Ce fichier est trop gros (45 Mo au plus).", "erreur");
+  const titre = (dep.titre || "").trim() || f.name.replace(/\.html?$/i, "").replace(/[_-]+/g, " ");
+  const a = attente("J'envoie la page « " + titre + " »…");
+  try {
+    const texte = await f.text();
+    // vignette : la première image du fichier, sinon une étiquette avec le titre
+    let vignette = null;
+    const m = texte.match(/data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+/);
+    if (m) {
+      const img = new Image(); img.src = m[0]; await img.decode();
+      const c = document.createElement("canvas"); const e = Math.min(1, 360 / img.width);
+      c.width = Math.round(img.width * e); c.height = Math.round(img.height * e);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      vignette = await versBlob(c, "image/jpeg", 0.8);
+    } else {
+      const c = document.createElement("canvas"); c.width = 360; c.height = 480;
+      const x = c.getContext("2d"); x.fillStyle = "#6a1b9a"; x.fillRect(0, 0, 360, 480);
+      x.fillStyle = "#fff"; x.font = "bold 34px Arial"; x.textAlign = "center"; x.fillText(titre.slice(0, 18), 180, 240);
+      vignette = await versBlob(c, "image/jpeg", 0.85);
+    }
+    const groupe = window.DemoStore.uuid();
+    const cheminPage = `${groupe}/page.html`, cheminVignette = `${groupe}/vignette.jpg`;
+    a.texte("J'envoie la page (" + Math.round(f.size / 1e6) + " Mo)…");
+    await api.envoyerFichier(cheminPage, new Blob([texte], { type: "text/html" }), "text/html");
+    await api.envoyerFichier(cheminVignette, vignette, "image/jpeg");
+    const prises = await api.lettresPrises();
+    const cas = api.casier(dep.rubrique, dep.jour);
+    const interdites = new Set();
+    for (const id of dep.eleves) for (const l of prises[id + "|" + cas] || []) interdites.add(l);
+    const lettre = TOUTES_LETTRES.find((l) => !interdites.has(l));
+    const rows = [...dep.eleves].map((id) => ({
+      id: window.DemoStore.uuid(), eleve_id: id, groupe, lettre, titre, visible: true,
+      image_path: cheminVignette, vignette_path: cheminVignette, page_path: cheminPage, voix: "page",
+      rubrique: dep.rubrique, jour: dep.rubrique === "jour" ? dep.jour : null
+    }));
+    await api.creerFiches(rows, [], moi.user.id);
+    a.fin();
+    message("« " + titre + " » est sur la tablette.");
+    nouveauDepot(); ongletCourant = "fiches"; vuePrincipale();
+  } catch (e) { a.fin(); console.error(e); message("L'envoi n'a pas marché : " + e.message, "erreur"); }
 }
 
 function choisirPages(n) {

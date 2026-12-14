@@ -49,6 +49,7 @@ create index if not exists fiches_eleve_idx on public.fiches(eleve_id);
 create index if not exists fiches_groupe_idx on public.fiches(groupe);
 alter table public.fiches add column if not exists rubrique text not null default 'jour';
 alter table public.fiches add column if not exists jour date;
+alter table public.fiches add column if not exists page_path text; -- page interactive (.html), ex. un livre audio
 
 -- Les morceaux lus à voix haute (numéros jaunes)
 create table if not exists public.morceaux (

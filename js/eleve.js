@@ -98,7 +98,7 @@
       }, ko);
       return;
     }
-    lire("fiches?select=id,lettre,titre,vignette_path,image_path,rubrique,jour&visible=eq.true&eleve_id=eq." + eleveId, function (l) { ok(trier(l)); }, ko);
+    lire("fiches?select=id,lettre,titre,vignette_path,image_path,rubrique,jour,page_path&visible=eq.true&eleve_id=eq." + eleveId, function (l) { ok(trier(l)); }, ko);
   }
   function chargerMorceaux(ficheId, ok, ko) {
     if (DEMO) {
@@ -262,6 +262,7 @@
         var f = null;
         for (var i = 0; i < fiches.length; i++) if (fiches[i].id === ficheId) f = fiches[i];
         if (!f) { aller("#e=" + eleveId); return; }
+        if (f.page_path) { ecranPageHtml(e, eleveId, f); return; }
         chargerMorceaux(ficheId, function (morceaux) {
           vider(ecran);
           var b = barre((f.rubrique === "garder" && f.titre ? f.titre + " · " : "") + (f.rubrique !== "garder" && f.jour && f.jour < aujourdHui() ? "Hier · " : "") + "Page " + f.lettre, function () { aller("#e=" + eleveId); }, e);
@@ -303,6 +304,33 @@
           ecran.appendChild(c);
         }, function () { probleme("Pas de connexion. Demande à un adulte.", router); });
       }, function () { probleme("Pas de connexion. Demande à un adulte.", router); });
+    });
+  }
+
+  // Page interactive toute faite (ex. le livre audio de Toto) : on l'affiche en plein écran
+  function ecranPageHtml(e, eleveId, f) {
+    vider(ecran);
+    ecran.appendChild(barre(f.titre || ("Page " + f.lettre), function () { aller("#e=" + eleveId); }, e));
+    var info = el("p", "vide", "J'ouvre le livre…");
+    ecran.appendChild(info);
+    urlFichier(f.page_path, function (u) {
+      var x = new XMLHttpRequest();
+      x.open("GET", u, true);
+      x.responseType = "blob";
+      x.onprogress = function (ev) { if (ev.total) info.textContent = "J'ouvre le livre… " + Math.round(ev.loaded / ev.total * 100) + " %"; };
+      x.onload = function () {
+        if (x.status < 200 || x.status >= 300) { info.textContent = "Le livre n'a pas pu s'ouvrir."; return; }
+        var blob = new Blob([x.response], { type: "text/html" });
+        var cadre = document.createElement("iframe");
+        cadre.className = "livre-html";
+        cadre.setAttribute("title", f.titre || "Livre");
+        cadre.setAttribute("allow", "autoplay");
+        cadre.src = URL.createObjectURL(blob);
+        ecran.removeChild(info);
+        ecran.appendChild(cadre);
+      };
+      x.onerror = function () { info.textContent = "Pas de connexion. Demande à un adulte."; };
+      x.send();
     });
   }
 

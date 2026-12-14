@@ -9,6 +9,7 @@ const COTE_PHOTO = 2400;    // plus grand côté d'une photo pour la reconnaissa
 
 // ---------- Ouvrir le fichier ----------
 export async function ouvrirFichier(fichier) {
+  if (fichier.type === "text/html" || /\.html?$/i.test(fichier.name)) return { type: "html", nbPages: 1, nom: fichier.name, fichier };
   if (fichier.type === "application/pdf" || /\.pdf$/i.test(fichier.name)) {
     const octets = new Uint8Array(await fichier.arrayBuffer());
     const doc = await pdfjs.getDocument({ data: octets.slice(), isEvalSupported: false }).promise;

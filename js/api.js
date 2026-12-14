@@ -179,6 +179,6 @@ export async function supprimerFiche(f) {
     verif(await sb.from("fiches").delete().eq("id", f.id));
   }
   if (!autres.length) {
-    await supprimerFichiers([f.image_path, f.vignette_path, f.pdf_path].concat(ms.map(m => m.audio_path)));
+    await supprimerFichiers([f.image_path, f.vignette_path, f.pdf_path, f.page_path].concat(ms.map(m => m.audio_path)));
   }
 }
