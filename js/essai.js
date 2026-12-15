@@ -1,4 +1,4 @@
-import { VOIX, VITESSES, synthetiser, enWav } from "./voix.js";
+import { VOIX, VITESSES, synthetiser, enWav } from "./voix.js?v=202612152355";
 
 const zone = document.getElementById("voix");
 const texte = document.getElementById("texte");

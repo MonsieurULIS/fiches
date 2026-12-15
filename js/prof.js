@@ -1,8 +1,8 @@
 // Espace enseignants : déposer une fiche, la relire, l'envoyer sur la tablette, gérer les fiches et les élèves.
-import * as api from "./api.js";
-import { ouvrirFichier, rendrePage, lignesPdf, lignesPhoto, decouper, nouvelId, canvasDePdf } from "./lecture.js";
-import { imageNumerotee, pdfNumerote, pdfRetape, versBlob, dessinerPastille, dessinerBadge, TAILLE_PASTILLE } from "./rendu.js";
-import { VOIX, VITESSES, synthetiser, enWav, enMp3, prechargerVoix } from "./voix.js";
+import * as api from "./api.js?v=202612152355";
+import { ouvrirFichier, rendrePage, lignesPdf, lignesPhoto, decouper, nouvelId, canvasDePdf } from "./lecture.js?v=202612152355";
+import { imageNumerotee, pdfNumerote, pdfRetape, versBlob, dessinerPastille, dessinerBadge, TAILLE_PASTILLE } from "./rendu.js?v=202612152355";
+import { VOIX, VITESSES, synthetiser, enWav, enMp3, prechargerVoix } from "./voix.js?v=202612152355";
 
 // ---------- Petits outils ----------
 function h(tag, props, ...enfants) {
