@@ -172,7 +172,16 @@ export async function synthetiser(texte, { voix = "siwis", vitesse = 1.0, surEta
   const sid = v.locuteur && carte[v.locuteur] !== undefined ? carte[v.locuteur] : 0;
   const pause = new Float32Array(Math.round(sr * 0.3));
   const parts = [];
-  for (const ph of phrases(texte)) {
+  // [pause] = 2 secondes de silence ; [pause 5] = 5 secondes (au plus 20)
+  const morceaux = [];
+  String(texte || "").split(/(\[\s*pause[^\]]*\])/i).forEach((m) => {
+    const p = m.match(/^\[\s*pause\s*(\d+(?:[.,]\d+)?)?\s*(?:s|sec|secondes?)?\s*\]$/i);
+    if (p) morceaux.push({ silence: Math.min(20, p[1] ? parseFloat(p[1].replace(",", ".")) : 2) });
+    else for (const ph of phrases(m)) morceaux.push({ ph });
+  });
+  for (const mc of morceaux) {
+    if (mc.silence) { parts.push(new Float32Array(Math.round(sr * mc.silence))); continue; }
+    const ph = mc.ph;
     const ids = await idsPhonemes(ph, (cfg.espeak && cfg.espeak.voice) || "fr");
     if (!ids.length) continue;
     const feeds = {

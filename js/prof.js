@@ -516,7 +516,7 @@ function vueRelecture(zone) {
         p.parOcr ? h("p", { class: "aide attention" }, "Texte reconnu sur une photo : relis bien chaque morceau, il peut y avoir des erreurs.") : null),
       h("div", { class: "colonne-morceaux" },
         h("h2", {}, "Les morceaux lus à voix haute"),
-        h("p", { class: "aide" }, "Coche ce qui doit être lu. Les calculs ne sont pas lus. Tu peux corriger le texte : c'est exactement ce que la voix dira."),
+        h("p", { class: "aide" }, "Coche ce qui doit être lu. Les calculs ne sont pas lus. Tu peux corriger le texte : c'est exactement ce que la voix dira. Pour un silence, écris [pause] (2 secondes) ou [pause 5] (5 secondes) à l'endroit voulu."),
         liste,
         h("button", { class: "ajout", onclick: () => {
           p.blocs.push({ id: nouvelId(), texte: "", lire: true, type: "texte", mx: 0.06, my: Math.min(0.95, 0.1 + 0.04 * p.blocs.length) });
