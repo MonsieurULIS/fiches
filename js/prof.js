@@ -1,8 +1,8 @@
 // Espace enseignants : déposer une fiche, la relire, l'envoyer sur la tablette, gérer les fiches et les élèves.
-import * as api from "./api.js?v=202612152355";
-import { ouvrirFichier, rendrePage, lignesPdf, lignesPhoto, decouper, nouvelId, canvasDePdf } from "./lecture.js?v=202612152355";
-import { imageNumerotee, pdfNumerote, pdfRetape, versBlob, dessinerPastille, dessinerBadge, TAILLE_PASTILLE } from "./rendu.js?v=202612152355";
-import { VOIX, VITESSES, synthetiser, enWav, enMp3, prechargerVoix } from "./voix.js?v=202612152355";
+import * as api from "./api.js?v=202612152356";
+import { ouvrirFichier, rendrePage, lignesPdf, lignesPhoto, decouper, nouvelId, canvasDePdf } from "./lecture.js?v=202612152356";
+import { imageNumerotee, pdfNumerote, pdfRetape, versBlob, dessinerPastille, dessinerBadge, TAILLE_PASTILLE } from "./rendu.js?v=202612152356";
+import { VOIX, VITESSES, synthetiser, enWav, enMp3, prechargerVoix } from "./voix.js?v=202612152356";
 
 // ---------- Petits outils ----------
 function h(tag, props, ...enfants) {
@@ -408,7 +408,14 @@ function vueRelecture(zone) {
 
   // glisser les pastilles et la lettre
   let prise = null;
-  const pos = (ev) => { const r = apercu.getBoundingClientRect(); return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height }; };
+  // position du doigt ou de la souris sur la fiche ; l'aperçu peut être réduit pour tenir dans l'écran (bandes vides autour)
+  const pos = (ev) => {
+    const r = apercu.getBoundingClientRect();
+    const ratio = apercu.width / apercu.height;
+    let w = r.width, hh = r.height, ox = 0, oy = 0;
+    if (w / hh > ratio) { w = hh * ratio; ox = (r.width - w) / 2; } else { hh = w / ratio; oy = (r.height - hh) / 2; }
+    return { x: (ev.clientX - r.left - ox) / w, y: (ev.clientY - r.top - oy) / hh };
+  };
   apercu.addEventListener("pointerdown", (ev) => {
     const q = pos(ev);
     const ratio = apercu.width / apercu.height;
