@@ -96,3 +96,62 @@ export async function pdfNumerote({ source, numeroPage, viewport, base, morceaux
   page.drawImage(im, { x: (PL - im.width * e) / 2, y: (PH - im.height * e) / 2, width: im.width * e, height: im.height * e });
   return await doc.save();
 }
+
+
+// « Fiche retapée » : une fiche neuve, propre, faite avec le texte relu (photo d'origine non reprise)
+export async function pdfRetape({ blocs, lettre, titre }) {
+  const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
+  const doc = await PDFDocument.create();
+  const normal = await doc.embedFont(StandardFonts.Helvetica);
+  const gras = await doc.embedFont(StandardFonts.HelveticaBold);
+  const L = 595.28, H = 841.89, marge = 50, gauche = marge + 34, largeur = L - gauche - marge;
+  const propre = (t, f) => {
+    let r = "";
+    for (const c of String(t).replace(/\[\s*pause[^\]]*\]/gi, " ").replace(/[□☐▢]/g, "").replace(/\s+/g, " ").trim()) {
+      try { f.widthOfTextAtSize(c, 10); r += c; } catch { r += c === "œ" ? "oe" : ""; }
+    }
+    return r;
+  };
+  const couper = (t, f, taille, max) => {
+    const lignes = []; let cour = "";
+    for (const mot of t.split(" ")) {
+      const essai = cour ? cour + " " + mot : mot;
+      if (f.widthOfTextAtSize(essai, taille) > max && cour) { lignes.push(cour); cour = mot; } else cour = essai;
+    }
+    if (cour) lignes.push(cour);
+    return lignes;
+  };
+  let page = doc.addPage([L, H]);
+  let y = H - marge;
+  // lettre de page
+  const tB = "Page " + lettre, fsB = 16, wB = gras.widthOfTextAtSize(tB, fsB) + 20;
+  page.drawRectangle({ x: L - marge - wB, y: y - 26, width: wB, height: 28, color: rgb(1, 1, 1), borderColor: rgb(0.082, 0.396, 0.753), borderWidth: 2.2 });
+  page.drawText(tB, { x: L - marge - wB + 10, y: y - 18, size: fsB, font: gras, color: rgb(0.082, 0.396, 0.753) });
+  page.drawText("Prénom : ......................................", { x: marge, y: y - 18, size: 12, font: normal, color: rgb(0.3, 0.3, 0.3) });
+  y -= 60;
+  if (titre) {
+    for (const l of couper(propre(titre, gras), gras, 22, L - 2 * marge)) { page.drawText(l, { x: marge, y, size: 22, font: gras, color: rgb(0.09, 0.13, 0.17) }); y -= 30; }
+    y -= 10;
+  }
+  const taille = 15, interligne = 23;
+  for (const b of blocs) {
+    if (b.type === "entete" || !String(b.texte || "").trim()) continue;
+    const f = b.numero ? normal : normal;
+    const lignes = couper(propre(b.texte, f), f, taille, largeur);
+    const besoin = lignes.length * interligne + (/\?\s*$/.test(b.texte) ? 34 : 0) + 14;
+    if (y - besoin < marge) { page = doc.addPage([L, H]); y = H - marge; }
+    if (b.numero) {
+      const n = String(b.numero), r = 11;
+      page.drawCircle({ x: marge + r, y: y + 5, size: r, color: rgb(0.976, 0.659, 0.145), borderColor: rgb(0.784, 0.541, 0), borderWidth: 2 });
+      const fs = n.length > 1 ? 11 : 13;
+      page.drawText(n, { x: marge + r - gras.widthOfTextAtSize(n, fs) / 2, y: y + 5 - fs * 0.36, size: fs, font: gras, color: rgb(0, 0, 0) });
+    }
+    for (const l of lignes) { page.drawText(l, { x: gauche, y, size: taille, font: f, color: rgb(0.09, 0.13, 0.17) }); y -= interligne; }
+    if (/\?\s*$/.test(b.texte)) { // une ligne pour répondre
+      y -= 8;
+      page.drawLine({ start: { x: gauche, y }, end: { x: L - marge, y }, thickness: 0.8, color: rgb(0.6, 0.6, 0.6), dashArray: [2, 3] });
+      y -= 26;
+    } else y -= 14;
+  }
+  return await doc.save();
+}

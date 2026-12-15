@@ -1,7 +1,7 @@
 // Espace enseignants : déposer une fiche, la relire, l'envoyer sur la tablette, gérer les fiches et les élèves.
 import * as api from "./api.js";
-import { ouvrirFichier, rendrePage, lignesPdf, lignesPhoto, decouper, nouvelId } from "./lecture.js";
-import { imageNumerotee, pdfNumerote, versBlob, dessinerPastille, dessinerBadge, TAILLE_PASTILLE } from "./rendu.js";
+import { ouvrirFichier, rendrePage, lignesPdf, lignesPhoto, decouper, nouvelId, canvasDePdf } from "./lecture.js";
+import { imageNumerotee, pdfNumerote, pdfRetape, versBlob, dessinerPastille, dessinerBadge, TAILLE_PASTILLE } from "./rendu.js";
 import { VOIX, VITESSES, synthetiser, enWav, enMp3, prechargerVoix } from "./voix.js";
 
 // ---------- Petits outils ----------
@@ -494,6 +494,12 @@ function vueRelecture(zone) {
   const titre = h("input", { type: "text", maxlength: 80, value: dep.titre, placeholder: "Titre (facultatif)", oninput: (ev) => { dep.titre = ev.target.value; } });
   const deja = h("input", { type: "checkbox", checked: dep.dejaNumerotee, onchange: (ev) => { dep.dejaNumerotee = ev.target.checked; dessiner(); } });
 
+  const choixVersion = dep.source.type === "image" ? h("section", { class: "carte reglages version" },
+    h("strong", {}, "Pour la fiche à imprimer :"),
+    h("label", { class: "case" }, h("input", { type: "radio", name: "version", checked: (p.version || "scanner") === "scanner", onchange: () => { p.version = "scanner"; } }),
+      " 📷 Effet scanner : la feuille d'origine, nettoyée (fond blanc, texte noir), avec les dessins"),
+    h("label", { class: "case" }, h("input", { type: "radio", name: "version", checked: p.version === "retapee", onchange: () => { p.version = "retapee"; } }),
+      " ✍️ Fiche retapée : une fiche neuve et propre faite avec le texte ci-dessus (sans les dessins de la feuille)")) : null;
   const outilsPhoto = dep.source.type === "image" ? h("div", { class: "outils" },
     h("button", { class: "petit", onclick: () => tourner(-90) }, "⟲ Tourner"),
     h("button", { class: "petit", onclick: () => tourner(90) }, "⟳ Tourner")) : null;
@@ -528,6 +534,7 @@ function vueRelecture(zone) {
           h("label", {}, "Vitesse ", choixVitesse),
           h("label", {}, "Titre ", titre),
           h("label", { class: "case" }, deja, " Ma fiche a déjà ses numéros et sa lettre : ne rien ajouter sur le PDF")),
+        choixVersion,
         h("div", { class: "actions" },
           h("button", { onclick: () => { if (confirm("Abandonner cette fiche ?")) { nouveauDepot(); vuePrincipale(); } } }, "Abandonner"),
           dep.i > 0 ? h("button", { onclick: () => { dep.i--; vuePrincipale(); } }, "← Page précédente") : null,
@@ -592,10 +599,16 @@ async function envoyer() {
         morceaux.push({ numero: lus[j].numero, texte: lus[j].texte.trim(), x: lus[j].mx, y: lus[j].my, audio_path: chemin });
       }
       a.texte(`Page ${p.lettre} : je fabrique le PDF et l'image…`); a.progression(1);
-      const ajout = !dep.dejaNumerotee;
-      const grande = imageNumerotee(p.canvas, lus, p.lettre, p.badge, Math.min(1400, p.canvas.width), ajout);
-      const petite = imageNumerotee(p.canvas, lus, p.lettre, p.badge, 360, ajout);
-      const pdf = await pdfNumerote({ source: dep.source, numeroPage: p.numero, viewport: p.viewport, base: p.canvas, morceauxLus: lus, lettre: p.lettre, badge: p.badge, ajouterNumeros: ajout });
+      let ajout = !dep.dejaNumerotee, base = p.canvas, pdf;
+      if (dep.source.type === "image" && p.version === "retapee") {
+        // fiche neuve : le PDF porte déjà la lettre et les pastilles, l'image de la tablette en est tirée
+        pdf = await pdfRetape({ blocs: p.blocs, lettre: p.lettre, titre: (dep.titre || "").trim() });
+        base = await canvasDePdf(pdf);
+        ajout = false;
+      }
+      const grande = imageNumerotee(base, lus, p.lettre, p.badge, Math.min(1400, base.width), ajout);
+      const petite = imageNumerotee(base, lus, p.lettre, p.badge, 360, ajout);
+      if (!pdf) pdf = await pdfNumerote({ source: dep.source, numeroPage: p.numero, viewport: p.viewport, base: p.canvas, morceauxLus: lus, lettre: p.lettre, badge: p.badge, ajouterNumeros: ajout });
       const cheminImage = `${groupe}/page.jpg`, cheminVignette = `${groupe}/vignette.jpg`, cheminPdf = `${groupe}/fiche-${p.lettre}.pdf`;
       await api.envoyerFichier(cheminImage, await versBlob(grande, "image/jpeg", 0.82), "image/jpeg");
       await api.envoyerFichier(cheminVignette, await versBlob(petite, "image/jpeg", 0.8), "image/jpeg");
@@ -704,6 +717,7 @@ async function vueFiches(zone) {
         h("span", { class: "etat" }, f.visible ? "Sur la tablette" : "Retirée (gardée ici)")),
       h("div", { class: "outils" },
         h("button", { class: "petit", onclick: ouvrirPdf }, "📄 PDF"),
+        peutGerer(f) ? h("button", { class: "petit", onclick: () => modifierFiche(f) }, "✏️ Modifier") : null,
         peutGerer(f) ? h("button", { class: "petit", onclick: async () => {
           await api.majFiche(f.id, { visible: !f.visible }); f.visible = !f.visible; remplir();
           message(f.visible ? "Remise sur la tablette." : "Retirée de la tablette (elle reste ici).");
@@ -712,6 +726,49 @@ async function vueFiches(zone) {
           if (!confirm(`Supprimer définitivement la page ${f.lettre} ? (sons, image et PDF)`)) return;
           await api.supprimerFiche(f); fiches.splice(fiches.indexOf(f), 1); remplir(); message("Fiche supprimée.");
         } }, "Supprimer") : null));
+  }
+  // Changer la date, le rangement, le titre, la lettre ou l'élève d'une fiche déjà déposée
+  function modifierFiche(f) {
+    const titre = h("input", { type: "text", maxlength: 80, value: f.titre || "" });
+    const eleve = h("select", {}, eleves.map((e) => h("option", { value: e.id, selected: e.id === f.eleve_id }, e.prenom)));
+    const rubrique = h("select", {},
+      h("option", { value: "jour", selected: f.rubrique !== "garder" }, "☀️ Travail du jour"),
+      h("option", { value: "garder", selected: f.rubrique === "garder" }, "📚 Ma bibliothèque"));
+    const jour = h("input", { type: "date", value: f.jour || aujourdHui() });
+    const zoneJour = h("label", {}, "Pour le jour ", jour);
+    const lettre = h("select");
+    const avertir = h("p", { class: "aide attention", hidden: true });
+    const majLettres = () => {
+      zoneJour.hidden = rubrique.value === "garder";
+      const cas = api.casier(rubrique.value, jour.value);
+      const prises = new Set(fiches.filter((x) => x.id !== f.id && x.eleve_id === eleve.value && api.casier(x.rubrique, x.jour) === cas).map((x) => x.lettre));
+      const garde = lettre.value || f.lettre;
+      vider(lettre);
+      for (const l of TOUTES_LETTRES) lettre.append(h("option", { value: l, disabled: prises.has(l), selected: l === garde }, "Page " + l + (prises.has(l) ? " (déjà prise)" : "")));
+      if (prises.has(lettre.value)) lettre.value = TOUTES_LETTRES.find((l) => !prises.has(l));
+      avertir.hidden = lettre.value === f.lettre;
+      avertir.textContent = `La page ${f.lettre} est déjà prise ce jour-là : elle deviendra la page ${lettre.value}. Pense à corriger la lettre sur la feuille imprimée.`;
+    };
+    [eleve, rubrique, jour].forEach((x) => x.addEventListener("change", majLettres));
+    lettre.addEventListener("change", () => { avertir.hidden = lettre.value === f.lettre; avertir.textContent = `Sur la feuille imprimée, c'est la page ${f.lettre} : pense à corriger la lettre.`; });
+    majLettres();
+    const d = h("dialog", { class: "carte" },
+      h("h3", {}, "Modifier la page " + f.lettre),
+      h("label", {}, "Élève ", eleve),
+      h("label", {}, "Rangement ", rubrique),
+      zoneJour,
+      h("label", {}, "Titre ", titre),
+      h("label", {}, "Lettre ", lettre),
+      avertir,
+      h("div", { class: "actions" },
+        h("button", { onclick: () => d.close() }, "Annuler"),
+        h("button", { class: "principal", onclick: async () => {
+          const patch = { titre: titre.value.trim(), eleve_id: eleve.value, rubrique: rubrique.value, jour: rubrique.value === "jour" ? jour.value : null, lettre: lettre.value };
+          try { await api.majFiche(f.id, patch); Object.assign(f, patch); d.close(); remplir(); message("Fiche modifiée."); }
+          catch (e) { message(e.message, "erreur"); }
+        } }, "Enregistrer")));
+    document.body.append(d); d.showModal();
+    d.addEventListener("close", () => d.remove());
   }
   remplir();
 }

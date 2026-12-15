@@ -57,7 +57,73 @@ export async function rendrePage(source, numero = 1, rotation = 0) {
   ctx.rotate((rotation * Math.PI) / 180);
   const lw = bm.width * e, lh = bm.height * e;
   ctx.drawImage(bm, -lw / 2, -lh / 2, lw, lh);
-  return { canvas, page: null, viewport: null };
+  return { canvas: effetScanner(canvas), photo: canvas, page: null, viewport: null };
+}
+
+// « Effet scanner » : on recadre sur la feuille, on enlève les ombres, fond blanc et texte bien noir
+export function effetScanner(src) {
+  const W = src.width, H = src.height;
+  // 1) l'éclairage de la feuille, très flou (image réduite puis agrandie)
+  const pw = 48, ph = Math.max(8, Math.round(48 * H / W));
+  const petit = document.createElement("canvas"); petit.width = pw; petit.height = ph;
+  const pc = petit.getContext("2d"); pc.imageSmoothingQuality = "high"; pc.drawImage(src, 0, 0, pw, ph);
+  const pd = pc.getImageData(0, 0, pw, ph).data;
+  const lumPetit = new Float32Array(pw * ph);
+  let max = 0;
+  for (let i = 0; i < pw * ph; i++) { const l = 0.3 * pd[i * 4] + 0.59 * pd[i * 4 + 1] + 0.11 * pd[i * 4 + 2]; lumPetit[i] = l; if (l > max) max = l; }
+  // 2) la feuille = la zone claire : on recadre dessus
+  let x0 = pw, y0 = ph, x1 = 0, y1 = 0;
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (lumPetit[y * pw + x] > max * 0.72) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  let cx = 0, cy = 0, cw = W, ch = H;
+  if (x1 > x0 && y1 > y0 && (x1 - x0 + 1) * (y1 - y0 + 1) > pw * ph * 0.35) {
+    cx = Math.floor(x0 * W / pw); cy = Math.floor(y0 * H / ph);
+    cw = Math.min(W - cx, Math.ceil((x1 - x0 + 1) * W / pw)); ch = Math.min(H - cy, Math.ceil((y1 - y0 + 1) * H / ph));
+  }
+  const sortie = document.createElement("canvas"); sortie.width = cw; sortie.height = ch;
+  const sc = sortie.getContext("2d");
+  sc.drawImage(src, cx, cy, cw, ch, 0, 0, cw, ch);
+  const img = sc.getImageData(0, 0, cw, ch), d = img.data;
+  // éclairage du papier : la valeur la plus claire de chaque petit carré (l'encre ne compte pas), puis lissée
+  const cel = Math.max(16, Math.round(Math.max(cw, ch) / 60));
+  const gw = Math.ceil(cw / cel), gh = Math.ceil(ch / cel);
+  const grille = new Uint8ClampedArray(gw * gh * 4);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    let m = 0;
+    for (let y = gy * cel; y < Math.min(ch, (gy + 1) * cel); y += 2) for (let x = gx * cel; x < Math.min(cw, (gx + 1) * cel); x += 2) {
+      const i = (y * cw + x) * 4, l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+      if (l > m) m = l;
+    }
+    const j = (gy * gw + gx) * 4; grille[j] = grille[j + 1] = grille[j + 2] = m; grille[j + 3] = 255;
+  }
+  const g = document.createElement("canvas"); g.width = gw; g.height = gh;
+  g.getContext("2d").putImageData(new ImageData(grille, gw, gh), 0, 0);
+  const fond = document.createElement("canvas"); fond.width = cw; fond.height = ch;
+  const fc = fond.getContext("2d"); fc.imageSmoothingQuality = "high"; fc.drawImage(g, 0, 0, cw, ch);
+  const bg = fc.getImageData(0, 0, cw, ch).data;
+  let bgMax = 0;
+  for (let i = 0; i < bg.length; i += 4) if (bg[i] > bgMax) bgMax = bg[i];
+  for (let i = 0; i < d.length; i += 4) {
+    const lb = Math.max(60, bg[i]);
+    if (lb < bgMax * 0.72) { d[i] = d[i + 1] = d[i + 2] = 255; continue; } // hors de la feuille (la table) : blanc
+    for (let k = 0; k < 3; k++) {
+      let v = (d[i + k] / lb) * 255;          // on enlève l'ombre
+      v = (v - 40) * (255 / (232 - 40));      // fond blanc, encre noire
+      d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+  }
+  sc.putImageData(img, 0, 0);
+  return sortie;
+}
+
+// Dessiner la 1re page d'un PDF (fait par le site) dans un canvas
+export async function canvasDePdf(octets) {
+  const doc = await pdfjs.getDocument({ data: octets.slice(), isEvalSupported: false }).promise;
+  const page = await doc.getPage(1);
+  const vp1 = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: LARGEUR_PDF / vp1.width });
+  const canvas = canvasBlanc(viewport.width, viewport.height);
+  await page.render({ canvasContext: canvas.getContext("2d"), viewport, background: "#ffffff" }).promise;
+  return canvas;
 }
 
 // ---------- Texte d'un PDF (exact) ----------
